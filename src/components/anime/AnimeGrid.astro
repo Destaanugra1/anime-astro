@@ -1,0 +1,19 @@
+---
+import AnimeCard from "./AnimeCard.astro";
+
+import type { AnimeCard as AnimeCardType } from "../../../types/common";
+
+interface Props {
+  animeList: AnimeCardType[];
+}
+
+const { animeList } = Astro.props;
+---
+
+<div class="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
+  {
+    animeList.map((anime) => (
+      <AnimeCard anime={anime} />
+    ))
+  }
+</div>

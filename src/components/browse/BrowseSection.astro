@@ -1,0 +1,113 @@
+---
+import type { AnimeCard as AnimeCardType } from '../../../types/common';
+import GenreFilter from './GenreFilter.astro';
+import AnimeCard from '../anime/AnimeCard.astro';
+import { thumb } from '../../../lib/image';
+
+interface Props {
+    animeList: AnimeCardType[];
+}
+
+const { animeList } = Astro.props;
+const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:3002';
+---
+
+<section class="py-12">
+    <div class="flex items-end justify-between">
+        <div>
+            <p class="font-inter text-xs font-medium uppercase tracking-widest text-zinc-500">
+                All Anime
+            </p>
+            <h2 class="pt-1.5 font-dm-sans text-2xl font-bold leading-7 text-gray-200">
+                Browse Anime
+            </h2>
+        </div>
+    </div>
+
+    <div data-api-url={API_URL}></div>
+
+    <GenreFilter />
+
+    <div class="mt-6">
+        <div id="browse-search" class="relative mb-6">
+            <svg
+                class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500"
+                viewBox="0 0 16 16"
+                fill="none"
+            >
+                <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.33" />
+                <path d="M11 11L14 14" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" />
+            </svg>
+            <input
+                type="text"
+                placeholder="Search anime..."
+                class="h-10 w-full rounded-md bg-neutral-900 pl-9 pr-3 font-inter text-sm text-gray-200 outline outline-1 outline-stone-900 placeholder:text-zinc-500 focus:outline-purple-400"
+            />
+        </div>
+
+        <div id="browse-loading" class="hidden py-8 text-center">
+            <div class="inline-block size-8 animate-spin rounded-full border-2 border-zinc-500 border-t-purple-400"></div>
+        </div>
+
+        <div
+            id="browse-grid"
+            class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-2 md:grid-cols-3"
+        >
+            {animeList.map((anime) => (
+                <AnimeCard anime={anime} />
+            ))}
+        </div>
+    </div>
+</section>
+
+<script is:inline id="all-anime-data" type="text/html" style="display:none">
+    {animeList.map((anime) => (
+        <a href={`/watch?id=${anime.animeId}`} class="group block overflow-hidden rounded-lg" data-anime-title={anime.title}>
+            <div class="aspect-[3/4] overflow-hidden rounded-lg outline outline-1 outline-offset-[-1px] outline-stone-900">
+                <img
+                    src={thumb(anime.poster)}
+                    alt={anime.title}
+                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                />
+            </div>
+            <div class="px-0.5 pt-2.5 pb-1">
+                <h3 class="line-clamp-1 font-inter text-sm font-semibold text-gray-200">
+                    {anime.title}
+                </h3>
+                <div class="flex items-center justify-between pt-1">
+                    <span class="font-inter text-xs text-zinc-500">
+                        {anime.episodes} Episodes
+                    </span>
+                </div>
+            </div>
+        </a>
+    ))}
+</script>
+
+<script>
+    function setupSearch() {
+        const input = document.querySelector('#browse-search input') as HTMLInputElement | null;
+        const grid = document.getElementById('browse-grid');
+
+        if (!input || !grid) return;
+
+        input.addEventListener('input', () => {
+            const query = input.value.toLowerCase().trim();
+            const cards = grid.querySelectorAll('[data-anime-title]');
+
+            cards.forEach((card) => {
+                const title = card.getAttribute('data-anime-title')?.toLowerCase() || '';
+                const el = card as HTMLElement;
+                if (!query || title.includes(query)) {
+                    el.style.display = '';
+                } else {
+                    el.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    setupSearch();
+    document.addEventListener('astro:after-swap', setupSearch);
+</script>

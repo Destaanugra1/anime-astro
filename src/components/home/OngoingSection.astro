@@ -1,0 +1,78 @@
+---
+import type { AnimeCard as AnimeCardType } from '../../../types/common';
+import OngoingCard from './OngoingCard.astro';
+
+interface Props {
+    animeList: AnimeCardType[];
+}
+
+const { animeList } = Astro.props;
+---
+
+<section class="py-12">
+    <div class="flex items-end justify-between">
+        <div>
+            <p class="font-inter text-xs font-medium uppercase tracking-widest text-zinc-500">
+                Ongoing This Season
+            </p>
+            <h2 class="pt-1.5 font-dm-sans text-3xl font-bold leading-8 text-gray-200">
+                Currently Airing
+            </h2>
+        </div>
+
+        <div class="flex gap-2">
+            <button
+                type="button"
+                class="ongoing-prev flex size-9 items-center justify-center rounded-2xl transition-colors hover:bg-stone-900"
+                aria-label="Previous"
+            >
+                <svg class="size-4 text-zinc-500" viewBox="0 0 16 16" fill="none">
+                    <path d="M10 4L6 8L10 12" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+            <button
+                type="button"
+                class="ongoing-next flex size-9 items-center justify-center rounded-2xl transition-colors hover:bg-stone-900"
+                aria-label="Next"
+            >
+                <svg class="size-4 text-zinc-500" viewBox="0 0 16 16" fill="none">
+                    <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="relative mt-6">
+        <div
+            id="ongoing-scroll"
+            class="scrollbar-hide flex gap-3 overflow-x-auto pb-2"
+        >
+            {animeList.map((anime) => (
+                <OngoingCard anime={anime} />
+            ))}
+        </div>
+    </div>
+</section>
+
+<script>
+    function setupOngoingScroll() {
+        const container = document.getElementById('ongoing-scroll');
+        const prevBtn = document.querySelector('.ongoing-prev');
+        const nextBtn = document.querySelector('.ongoing-next');
+
+        if (!container || !prevBtn || !nextBtn) return;
+
+        const scrollAmount = 300;
+
+        prevBtn.addEventListener('click', () => {
+            container.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+        });
+
+        nextBtn.addEventListener('click', () => {
+            container.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+        });
+    }
+
+    setupOngoingScroll();
+    document.addEventListener('astro:after-swap', setupOngoingScroll);
+</script>

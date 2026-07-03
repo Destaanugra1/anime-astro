@@ -1,0 +1,112 @@
+---
+import { getAllGenres } from '../../../lib/genre';
+
+let genres: { title: string; genreId: string }[] = [];
+
+try {
+    const response = await getAllGenres();
+    genres = response.genreList;
+} catch {
+    genres = [];
+}
+---
+
+<div class="relative mt-6 flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
+    <button
+        type="button"
+        class="genre-pill active flex-shrink-0 rounded-full px-4 py-1.5 font-inter text-xs font-medium transition-all bg-purple-400 text-slate-900 font-semibold"
+        data-genre="all"
+    >
+        All
+    </button>
+
+    {genres.map((genre) => (
+        <button
+            type="button"
+            class="genre-pill flex-shrink-0 rounded-full px-4 py-1.5 font-inter text-xs font-medium transition-all text-zinc-500 hover:text-gray-200 hover:bg-stone-900"
+            data-genre={genre.genreId}
+        >
+            {genre.title}
+        </button>
+    ))}
+</div>
+
+<script>
+    function setupGenreFilter() {
+        const pills = document.querySelectorAll('.genre-pill');
+        const grid = document.getElementById('browse-grid');
+        const loadingEl = document.getElementById('browse-loading');
+        const allAnimeData = document.getElementById('all-anime-data');
+        const apiEl = document.querySelector('[data-api-url]') as HTMLElement | null;
+
+        if (!grid || !apiEl) return;
+
+        const API_URL = apiEl.getAttribute('data-api-url') || 'http://localhost:3002';
+
+        pills.forEach((pill) => {
+            pill.addEventListener('click', async () => {
+                const genreId = pill.getAttribute('data-genre');
+                if (!genreId) return;
+
+                pills.forEach((p) => {
+                    p.classList.remove('active', 'bg-purple-400', 'text-slate-900', 'font-semibold');
+                    p.classList.add('text-zinc-500');
+                });
+
+                pill.classList.add('active', 'bg-purple-400', 'text-slate-900', 'font-semibold');
+                pill.classList.remove('text-zinc-500');
+
+                if (genreId === 'all') {
+                    if (allAnimeData) {
+                        grid.innerHTML = allAnimeData.innerHTML;
+                    }
+                    return;
+                }
+
+                if (loadingEl) loadingEl.classList.remove('hidden');
+                grid.innerHTML = '';
+
+                try {
+                    const response = await fetch(`${API_URL}/otakudesu/genre/${genreId}`);
+                    const json = await response.json();
+                    const animeList = json.data?.animeList || [];
+
+                    grid.innerHTML = animeList.map((anime: any) => `
+                        <a href="/watch?id=${anime.animeId}" class="group block overflow-hidden rounded-lg" data-anime-title="${anime.title}">
+                            <div class="aspect-[3/4] overflow-hidden rounded-lg outline outline-1 outline-offset-[-1px] outline-stone-900">
+                                <img
+                                    src="${anime.poster}"
+                                    alt="${anime.title}"
+                                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    loading="lazy"
+                                />
+                            </div>
+                            <div class="px-0.5 pt-2.5 pb-1">
+                                <h3 class="line-clamp-1 font-inter text-sm font-semibold text-gray-200">
+                                    ${anime.title}
+                                </h3>
+                                <div class="flex items-center justify-between pt-1">
+                                    <span class="font-inter text-xs text-zinc-500">
+                                        ${anime.episodes || 'N/A'} Episodes
+                                    </span>
+                                    ${anime.score ? `
+                                    <span class="font-inter text-xs text-purple-400 font-semibold">
+                                        ★ ${anime.score}
+                                    </span>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </a>
+                    `).join('');
+                } catch (error) {
+                    grid.innerHTML = '<p class="col-span-full text-center text-zinc-500 py-8">Failed to load anime</p>';
+                } finally {
+                    if (loadingEl) loadingEl.classList.add('hidden');
+                }
+            });
+        });
+    }
+
+    setupGenreFilter();
+    document.addEventListener('astro:after-swap', setupGenreFilter);
+</script>

@@ -1,0 +1,494 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import Footer from '../components/layout/Footer.astro';
+
+const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:3002';
+---
+
+<Layout title="Anime Detail - AniList">
+    <Navbar />
+
+    <main class="bg-[#0d0d0d] min-h-screen">
+        <div id="anime-detail-loading" class="flex min-h-[60vh] items-center justify-center">
+            <div class="text-center">
+                <div class="inline-block h-10 w-10 animate-spin rounded-full border-2 border-zinc-700 border-t-purple-400"></div>
+                <p class="mt-4 font-inter text-sm text-zinc-500">Loading anime details...</p>
+            </div>
+        </div>
+
+        <div id="anime-detail-content" class="hidden">
+            <div id="anime-info"></div>
+
+            <div class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+                <!-- Main layout: video+controls left, episodes right on desktop -->
+                <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+
+                    <!-- LEFT: Video Player + Controls -->
+                    <div class="w-full lg:flex-1 lg:sticky lg:top-20 flex flex-col gap-4">
+                        <!-- Video Card -->
+                        <div id="video-player-container"></div>
+
+                        <!-- Quality & Server Panel (terpisah dari video card) -->
+                        <div id="server-section" class="hidden rounded-xl border border-white/5 bg-stone-900/60 p-4">
+                            <div class="flex flex-col gap-4 sm:flex-row sm:gap-6">
+                                <div class="flex-1">
+                                    <p class="mb-2 font-inter text-xs font-semibold uppercase tracking-widest text-zinc-500">Quality</p>
+                                    <div id="quality-list" class="flex flex-wrap gap-2"></div>
+                                </div>
+                                <div class="flex-1">
+                                    <p class="mb-2 font-inter text-xs font-semibold uppercase tracking-widest text-zinc-500">Server</p>
+                                    <div id="server-list" class="flex flex-wrap gap-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Episode List -->
+                    <div id="episode-list-container" class="w-full lg:w-[340px] xl:w-[380px] shrink-0"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="anime-detail-error" class="hidden flex min-h-[60vh] items-center justify-center">
+            <div class="text-center">
+                <svg class="mx-auto h-16 w-16 text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <p class="mt-4 font-inter text-lg text-zinc-400">Failed to load anime details</p>
+                <a href="/" class="mt-4 inline-block font-inter text-sm text-purple-400 hover:text-purple-300">← Back to Home</a>
+            </div>
+        </div>
+    </main>
+
+    <Footer />
+</Layout>
+
+<style is:global>
+    .quality-btn, .server-btn {
+        padding: 6px 16px;
+        border-radius: 8px;
+        font-family: 'Inter', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1.5px solid rgba(255,255,255,0.1);
+        background: rgba(255,255,255,0.04);
+        color: #71717a;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    .quality-btn:hover, .server-btn:hover {
+        border-color: rgba(192,132,252,0.5);
+        color: #e4e4e7;
+        background: rgba(192,132,252,0.08);
+    }
+    .quality-btn.active {
+        background: #C084FC;
+        border-color: #C084FC;
+        color: #0d0d0d;
+        font-weight: 700;
+        box-shadow: 0 0 14px rgba(192,132,252,0.45);
+    }
+    .server-btn.active {
+        background: rgba(192,132,252,0.15);
+        border-color: #C084FC;
+        color: #C084FC;
+        font-weight: 700;
+        box-shadow: 0 0 10px rgba(192,132,252,0.2);
+    }
+
+    /* Episode grid */
+    .ep-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+        gap: 6px;
+    }
+    .ep-btn {
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-family: 'Inter', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid rgba(255,255,255,0.07);
+        background: rgba(255,255,255,0.04);
+        color: #71717a;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .ep-btn:hover {
+        border-color: rgba(192,132,252,0.45);
+        color: #e4e4e7;
+        background: rgba(192,132,252,0.1);
+        transform: scale(1.05);
+    }
+    .ep-btn.active {
+        background: #C084FC;
+        border-color: #C084FC;
+        color: #0d0d0d;
+        font-weight: 700;
+        box-shadow: 0 0 10px rgba(192,132,252,0.45);
+        transform: scale(1.05);
+    }
+    .ep-btn.watched {
+        background: rgba(192,132,252,0.1);
+        border-color: rgba(192,132,252,0.3);
+        color: #a78bfa;
+    }
+
+    /* Episode list scrollable container */
+    .ep-scroll {
+        max-height: 320px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(192,132,252,0.3) transparent;
+        padding-right: 4px;
+    }
+    .ep-scroll::-webkit-scrollbar { width: 4px; }
+    .ep-scroll::-webkit-scrollbar-track { background: transparent; }
+    .ep-scroll::-webkit-scrollbar-thumb { background: rgba(192,132,252,0.3); border-radius: 4px; }
+
+    @media (min-width: 1024px) {
+        .ep-scroll { max-height: 480px; }
+        .ep-grid { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 7px; }
+    }
+</style>
+
+<script define:vars={{ API_URL }}>
+
+    function getAnimeId() {
+        return new URLSearchParams(window.location.search).get('id');
+    }
+
+    function renderAnimeInfo(anime) {
+        return `
+            <div class="relative">
+                <div class="absolute inset-0 h-[480px] overflow-hidden">
+                    <img src="${anime.poster}" alt="${anime.title}" class="h-full w-full object-cover object-top blur-sm scale-110 brightness-40" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d0d] via-[#0d0d0d]/70 to-transparent"></div>
+                </div>
+                <div class="relative mx-auto max-w-[1440px] px-4 sm:px-6 pt-24 pb-10">
+                    <div class="flex flex-col gap-6 sm:gap-8 md:flex-row">
+                        <div class="flex-shrink-0 self-center sm:self-auto">
+                            <img src="${anime.poster}" alt="${anime.title}" class="w-[150px] sm:w-[190px] md:w-[220px] rounded-xl shadow-2xl ring-1 ring-white/10" />
+                        </div>
+                        <div class="flex flex-col justify-center text-center sm:text-left">
+                            <h1 class="font-dm-sans text-2xl font-bold text-white sm:text-3xl md:text-4xl lg:text-5xl leading-tight">${anime.title}</h1>
+                            ${anime.japanese ? `<p class="mt-2 font-inter text-sm text-zinc-500">${anime.japanese}</p>` : ''}
+                            <div class="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                ${anime.score ? `<span class="inline-flex items-center gap-1 rounded-lg bg-purple-400/15 border border-purple-400/30 px-3 py-1 font-inter text-sm font-semibold text-purple-400">★ ${anime.score}</span>` : ''}
+                                ${anime.type ? `<span class="rounded-lg bg-white/5 border border-white/10 px-3 py-1 font-inter text-sm text-zinc-300">${anime.type}</span>` : ''}
+                                ${anime.status ? `<span class="rounded-lg bg-white/5 border border-white/10 px-3 py-1 font-inter text-sm text-zinc-300">${anime.status}</span>` : ''}
+                                ${anime.episodes ? `<span class="rounded-lg bg-white/5 border border-white/10 px-3 py-1 font-inter text-sm text-zinc-300">${anime.episodes}</span>` : ''}
+                            </div>
+                            <div class="mt-3 flex flex-wrap gap-2 justify-center sm:justify-start">
+                                ${anime.genreList.map(g => `<a href="/genre?id=${g.genreId}" class="rounded-md border border-stone-700 bg-stone-800/50 px-3 py-1 font-inter text-xs text-zinc-400 transition-colors hover:border-purple-400/60 hover:text-purple-400">${g.title}</a>`).join('')}
+                            </div>
+                            <div class="mt-5 grid grid-cols-2 gap-3 text-sm md:grid-cols-4 text-center sm:text-left">
+                                ${anime.studios ? `<div><span class="font-inter text-xs text-zinc-500 uppercase tracking-wider">Studios</span><p class="mt-1 font-inter font-medium text-zinc-300">${anime.studios}</p></div>` : ''}
+                                ${anime.aired ? `<div><span class="font-inter text-xs text-zinc-500 uppercase tracking-wider">Aired</span><p class="mt-1 font-inter font-medium text-zinc-300">${anime.aired}</p></div>` : ''}
+                                ${anime.duration ? `<div><span class="font-inter text-xs text-zinc-500 uppercase tracking-wider">Duration</span><p class="mt-1 font-inter font-medium text-zinc-300">${anime.duration}</p></div>` : ''}
+                                ${anime.producers ? `<div><span class="font-inter text-xs text-zinc-500 uppercase tracking-wider">Producers</span><p class="mt-1 font-inter font-medium text-zinc-300">${anime.producers}</p></div>` : ''}
+                            </div>
+                            ${anime.synopsis.paragraphList.length > 0 ? `
+                            <div class="mt-5">
+                                <h2 class="font-dm-sans text-base font-bold text-white">Synopsis</h2>
+                                <div class="mt-2 space-y-2">
+                                    ${anime.synopsis.paragraphList.map(p => `<p class="font-inter text-sm leading-relaxed text-zinc-400">${p}</p>`).join('')}
+                                </div>
+                            </div>` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    function renderEpisodeList(episodes) {
+        const collapseThreshold = 48;
+        const shouldCollapse = episodes.length > collapseThreshold;
+        const epButtons = episodes.map((ep, i) => `
+            <button type="button" class="ep-btn${shouldCollapse && i >= collapseThreshold ? ' hidden' : ''}" data-episode-id="${ep.episodeId}" data-ep-index="${i}" title="${ep.title || 'Episode ' + (i+1)}">
+                ${i + 1}
+            </button>`).join('');
+
+        return `
+            <div class="rounded-xl border border-white/5 bg-stone-900/60 overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                    <div class="flex items-center gap-2">
+                        <svg class="h-4 w-4 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 10h16M4 14h16M4 18h16" stroke-linecap="round"/></svg>
+                        <h2 class="font-dm-sans text-base font-bold text-white">Episodes <span class="text-zinc-500 font-normal text-sm">(${episodes.length})</span></h2>
+                    </div>
+                    ${shouldCollapse ? `<button type="button" class="episode-toggle font-inter text-xs text-purple-400 hover:text-purple-300 transition-colors" data-expanded="false">Show All</button>` : ''}
+                </div>
+                <div class="p-4">
+                    <div class="ep-scroll">
+                        <div class="episode-list ep-grid">${epButtons}</div>
+                    </div>
+                    ${shouldCollapse ? `<div class="collapsed-overlay mt-3 pt-3 border-t border-white/5 text-center"><button type="button" class="episode-toggle font-inter text-xs text-purple-400 hover:text-purple-300 transition-colors" data-expanded="false">+ ${episodes.length - collapseThreshold} more episodes</button></div>` : ''}
+                </div>
+            </div>`;
+    }
+
+    function renderVideoPlayer() {
+        return `
+            <div class="rounded-xl border border-white/5 bg-stone-900/60 overflow-hidden">
+                <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-dm-sans text-base font-bold text-white">Now Playing</h3>
+                        <p id="player-episode-title" class="mt-0.5 font-inter text-xs text-zinc-500 line-clamp-1"></p>
+                    </div>
+                    <span id="player-episode-num" class="font-inter text-xs font-semibold text-purple-400 bg-purple-400/10 border border-purple-400/20 px-2.5 py-1 rounded-lg"></span>
+                </div>
+                <div class="relative aspect-video bg-black">
+                    <div id="player-loading" class="absolute inset-0 flex items-center justify-center bg-stone-950">
+                        <div class="text-center">
+                            <div class="inline-block h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-purple-400"></div>
+                            <p class="mt-3 font-inter text-xs text-zinc-500">Loading video...</p>
+                        </div>
+                    </div>
+                    <div id="player-error" class="absolute inset-0 hidden items-center justify-center bg-stone-950">
+                        <div class="text-center">
+                            <svg class="mx-auto h-10 w-10 text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <p class="mt-2 font-inter text-sm text-zinc-500">Failed to load video</p>
+                            <button type="button" id="player-retry" class="mt-3 font-inter text-xs text-purple-400 hover:text-purple-300 border border-purple-400/30 px-3 py-1.5 rounded-lg transition-colors">Try Again</button>
+                        </div>
+                    </div>
+                    <iframe id="player-iframe" class="hidden h-full w-full" allowfullscreen></iframe>
+                </div>
+                <div class="flex items-center justify-between px-4 py-3 border-t border-white/5">
+                    <button type="button" id="player-prev" class="flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/8 px-3 py-2 font-inter text-sm text-zinc-400 transition-all hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30" disabled>
+                        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4l-4 4 4 4"/></svg>
+                        <span>Prev</span>
+                    </button>
+                    <button type="button" id="player-next" class="flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/8 px-3 py-2 font-inter text-sm text-zinc-400 transition-all hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30" disabled>
+                        <span>Next</span>
+                        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
+                    </button>
+                </div>
+            </div>`;
+    }
+
+    function renderQualityButtons(qualityList) {
+        const container = document.getElementById('quality-list');
+        if (!container || !qualityList.length) return;
+        container.innerHTML = qualityList.map((q, i) => `
+            <button type="button" class="quality-btn ${i === 0 ? 'active' : ''}" data-quality-index="${i}">${q.title}</button>
+        `).join('');
+        container.querySelectorAll('.quality-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const idx = parseInt(btn.getAttribute('data-quality-index'));
+                container.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const servers = qualityList[idx].serverList;
+                renderServerButtons(servers);
+                // Auto-play first working server of this quality
+                await playFromServerList(servers);
+            });
+        });
+    }
+
+    function renderServerButtons(serverList) {
+        const container = document.getElementById('server-list');
+        if (!container || !serverList.length) return;
+        container.innerHTML = serverList.map((s, i) => `
+            <button type="button" class="server-btn ${i === 0 ? 'active' : ''}" data-server-id="${s.serverId}" data-server-index="${i}">${s.title}</button>
+        `).join('');
+        container.querySelectorAll('.server-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const serverId = btn.getAttribute('data-server-id');
+                container.querySelectorAll('.server-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                playFromServer(serverId);
+            });
+        });
+    }
+
+    // Try servers one by one until one works
+    async function playFromServerList(serverList) {
+        for (let i = 0; i < serverList.length; i++) {
+            const serverId = serverList[i].serverId;
+            // Mark current server as active
+            const serverContainer = document.getElementById('server-list');
+            serverContainer?.querySelectorAll('.server-btn').forEach((b, bi) => {
+                b.classList.toggle('active', bi === i);
+            });
+            const ok = await playFromServer(serverId, true);
+            if (ok) return;
+        }
+        // All servers failed
+        const error = document.getElementById('player-error');
+        const loading = document.getElementById('player-loading');
+        loading?.classList.add('hidden');
+        error?.classList.remove('hidden');
+        error?.classList.add('flex');
+    }
+
+    // Returns true if success, false if failed
+    async function playFromServer(serverId, silent = false) {
+        const iframe = document.getElementById('player-iframe');
+        const loading = document.getElementById('player-loading');
+        const error = document.getElementById('player-error');
+        if (!silent) {
+            loading?.classList.remove('hidden');
+            error?.classList.add('hidden');
+            error?.classList.remove('flex');
+            iframe?.classList.add('hidden');
+        } else {
+            loading?.classList.remove('hidden');
+            error?.classList.add('hidden');
+            error?.classList.remove('flex');
+            iframe?.classList.add('hidden');
+        }
+        try {
+            const res = await fetch(`${API_URL}/otakudesu/server/${serverId}`);
+            const json = await res.json();
+            const videoUrl = json.data?.url;
+            if (!videoUrl || videoUrl === 'No iframe found') throw new Error('No video URL');
+            iframe.src = videoUrl;
+            iframe.classList.remove('hidden');
+            loading?.classList.add('hidden');
+            return true;
+        } catch (err) {
+            loading?.classList.add('hidden');
+            if (!silent) {
+                error?.classList.remove('hidden');
+                error?.classList.add('flex');
+            }
+            return false;
+        }
+    }
+
+    async function loadVideo(episodeId) {
+        const iframe = document.getElementById('player-iframe');
+        const loading = document.getElementById('player-loading');
+        const error = document.getElementById('player-error');
+        const episodeTitle = document.getElementById('player-episode-title');
+        const episodeNum = document.getElementById('player-episode-num');
+        const prevBtn = document.getElementById('player-prev');
+        const nextBtn = document.getElementById('player-next');
+        const serverSection = document.getElementById('server-section');
+        if (!episodeId) return;
+        loading?.classList.remove('hidden');
+        error?.classList.add('hidden');
+        iframe?.classList.add('hidden');
+        serverSection?.classList.add('hidden');
+        try {
+            const epRes = await fetch(`${API_URL}/otakudesu/episode/${episodeId}`);
+            const epJson = await epRes.json();
+            const details = epJson.data?.details;
+            if (!details) throw new Error('No episode data');
+            if (episodeTitle) episodeTitle.textContent = details.title || 'Unknown Episode';
+            if (prevBtn) prevBtn.disabled = !details.hasPrevEpisode;
+            if (nextBtn) nextBtn.disabled = !details.hasNextEpisode;
+            if (episodeNum) {
+                const match = details.title?.match(/Episode\s*(\d+)/i);
+                episodeNum.textContent = match ? `EP ${match[1]}` : '';
+            }
+            if (details.defaultStreamingUrl) {
+                iframe.src = details.defaultStreamingUrl;
+                iframe.classList.remove('hidden');
+                loading?.classList.add('hidden');
+            }
+            const qualityList = details.server?.qualityList || [];
+            if (qualityList.length > 0) {
+                renderQualityButtons(qualityList);
+                const firstServers = qualityList[0].serverList;
+                renderServerButtons(firstServers);
+                serverSection?.classList.remove('hidden');
+                if (!details.defaultStreamingUrl) {
+                    // Try all servers of the first quality until one works
+                    await playFromServerList(firstServers);
+                }
+            } else if (!details.defaultStreamingUrl) {
+                throw new Error('No video sources');
+            }
+        } catch (err) {
+            loading?.classList.add('hidden');
+            error?.classList.remove('hidden');
+            error?.classList.add('flex');
+        }
+    }
+
+    function setupEpisodeListeners() {
+        const list = document.querySelector('.episode-list');
+        if (!list) return;
+        document.querySelectorAll('.episode-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const isExpanded = btn.getAttribute('data-expanded') === 'true';
+                const items = list.querySelectorAll('.ep-btn');
+                const overlay = document.querySelector('.collapsed-overlay');
+                if (isExpanded) {
+                    items.forEach((item, i) => { if (i >= 48) item.classList.add('hidden'); });
+                    document.querySelectorAll('.episode-toggle').forEach(b => { b.setAttribute('data-expanded', 'false'); b.textContent = 'Show All'; });
+                    if (overlay) overlay.classList.remove('hidden');
+                } else {
+                    items.forEach(item => item.classList.remove('hidden'));
+                    document.querySelectorAll('.episode-toggle').forEach(b => { b.setAttribute('data-expanded', 'true'); b.textContent = 'Show Less'; });
+                    if (overlay) overlay.classList.add('hidden');
+                }
+            });
+        });
+        list.querySelectorAll('.ep-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const episodeId = btn.getAttribute('data-episode-id');
+                if (!episodeId) return;
+                list.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                loadVideo(episodeId);
+            });
+        });
+        document.getElementById('player-prev')?.addEventListener('click', () => {
+            const current = list.querySelector('.ep-btn.active');
+            const allBtns = [...list.querySelectorAll('.ep-btn')];
+            const idx = allBtns.indexOf(current);
+            if (idx > 0) allBtns[idx - 1].click();
+        });
+        document.getElementById('player-next')?.addEventListener('click', () => {
+            const current = list.querySelector('.ep-btn.active');
+            const allBtns = [...list.querySelectorAll('.ep-btn')];
+            const idx = allBtns.indexOf(current);
+            if (idx >= 0 && idx < allBtns.length - 1) allBtns[idx + 1].click();
+        });
+        document.getElementById('player-retry')?.addEventListener('click', () => {
+            const current = list.querySelector('.ep-btn.active');
+            const epId = current?.getAttribute('data-episode-id');
+            if (epId) loadVideo(epId);
+        });
+    }
+
+    async function init() {
+        const animeId = getAnimeId();
+        if (!animeId) { window.location.href = '/'; return; }
+        const loadingEl = document.getElementById('anime-detail-loading');
+        const contentEl = document.getElementById('anime-detail-content');
+        const errorEl = document.getElementById('anime-detail-error');
+        try {
+            const res = await fetch(`${API_URL}/otakudesu/anime/${animeId}`);
+            const json = await res.json();
+            const anime = json.data?.details;
+            if (!anime) throw new Error('No anime data');
+            document.getElementById('anime-info').innerHTML = renderAnimeInfo(anime);
+            document.getElementById('episode-list-container').innerHTML = renderEpisodeList(anime.episodeList);
+            document.getElementById('video-player-container').innerHTML = renderVideoPlayer();
+            loadingEl?.classList.add('hidden');
+            contentEl?.classList.remove('hidden');
+            setupEpisodeListeners();
+            const firstEp = anime.episodeList[0];
+            if (firstEp) {
+                const firstBtn = document.querySelector('.ep-btn');
+                firstBtn?.classList.add('active');
+                loadVideo(firstEp.episodeId);
+            }
+            document.title = `${anime.title} - AniList`;
+        } catch (err) {
+            loadingEl?.classList.add('hidden');
+            errorEl?.classList.remove('hidden');
+            errorEl?.classList.add('flex');
+        }
+    }
+
+    init();
+</script>

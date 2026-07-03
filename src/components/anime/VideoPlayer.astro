@@ -1,0 +1,170 @@
+---
+interface Props {
+    episodeId: string;
+    animeTitle: string;
+}
+
+const { episodeId, animeTitle } = Astro.props;
+const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:3002';
+---
+
+<div class="sticky top-20 rounded-lg bg-stone-900/50 p-4">
+    <div class="mb-4">
+        <h3 class="font-dm-sans text-lg font-bold text-white">Now Playing</h3>
+        <p id="player-episode-title" class="mt-1 font-inter text-sm text-zinc-400 line-clamp-1">
+            {animeTitle}
+        </p>
+    </div>
+
+    <div class="relative aspect-video overflow-hidden rounded-lg bg-black">
+        <div id="player-loading" class="absolute inset-0 flex items-center justify-center bg-stone-900">
+            <div class="text-center">
+                <div class="inline-block h-8 w-8 animate-spin rounded-full border-2 border-zinc-600 border-t-purple-400"></div>
+                <p class="mt-3 font-inter text-sm text-zinc-500">Loading video...</p>
+            </div>
+        </div>
+
+        <div id="player-error" class="absolute inset-0 hidden items-center justify-center bg-stone-900">
+            <div class="text-center">
+                <svg class="mx-auto h-12 w-12 text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <p class="mt-3 font-inter text-sm text-zinc-500">Failed to load video</p>
+                <button type="button" id="player-retry" class="mt-3 font-inter text-sm text-purple-400 hover:text-purple-300">
+                    Try Again
+                </button>
+            </div>
+        </div>
+
+        <iframe
+            id="player-iframe"
+            class="hidden h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+        ></iframe>
+    </div>
+
+    <div class="mt-4 flex items-center justify-between">
+        <button
+            type="button"
+            id="player-prev"
+            class="flex items-center gap-2 rounded-lg bg-stone-800 px-4 py-2 font-inter text-sm text-zinc-400 transition-colors hover:bg-stone-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled
+        >
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 4l-4 4 4 4" />
+            </svg>
+            Prev
+        </button>
+
+        <span id="player-episode-num" class="font-inter text-sm text-zinc-500"></span>
+
+        <button
+            type="button"
+            id="player-next"
+            class="flex items-center gap-2 rounded-lg bg-stone-800 px-4 py-2 font-inter text-sm text-zinc-400 transition-colors hover:bg-stone-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled
+        >
+            Next
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 4l4 4-4 4" />
+            </svg>
+        </button>
+    </div>
+</div>
+
+<script define:vars={{ API_URL, episodeId: initialEpisodeId }}>
+    function initVideoPlayer() {
+        const iframe = document.getElementById('player-iframe');
+        const loading = document.getElementById('player-loading');
+        const error = document.getElementById('player-error');
+        const retryBtn = document.getElementById('player-retry');
+        const prevBtn = document.getElementById('player-prev');
+        const nextBtn = document.getElementById('player-next');
+        const episodeTitle = document.getElementById('player-episode-title');
+        const episodeNum = document.getElementById('player-episode-num');
+
+        let currentEpisodeId = episodeId;
+
+        async function loadEpisode(epId) {
+            if (!epId) return;
+
+            currentEpisodeId = epId;
+            loading?.classList.remove('hidden');
+            error?.classList.add('hidden');
+            iframe?.classList.add('hidden');
+
+            try {
+                const epRes = await fetch(`${API_URL}/otakudesu/episode/${epId}`);
+                const epJson = await epRes.json();
+                const details = epJson.data?.details;
+
+                if (!details) throw new Error('No episode data');
+
+                if (episodeTitle) {
+                    episodeTitle.textContent = details.title || 'Unknown Episode';
+                }
+
+                const servers = details.server?.qualityList?.[0]?.serverList || [];
+                const defaultUrl = details.defaultStreamingUrl;
+
+                if (defaultUrl) {
+                    iframe.src = defaultUrl;
+                    iframe.classList.remove('hidden');
+                    loading.classList.add('hidden');
+                    return;
+                }
+
+                if (servers.length > 0) {
+                    const serverRes = await fetch(`${API_URL}/otakudesu/server/${servers[0].serverId}`);
+                    const serverJson = await serverRes.json();
+                    const videoUrl = serverJson.data?.url;
+
+                    if (videoUrl) {
+                        iframe.src = videoUrl;
+                        iframe.classList.remove('hidden');
+                        loading.classList.add('hidden');
+                        return;
+                    }
+                }
+
+                throw new Error('No video URL found');
+            } catch (err) {
+                loading?.classList.add('hidden');
+                error?.classList.remove('hidden');
+                error?.classList.add('flex');
+            }
+
+            if (prevBtn) prevBtn.disabled = !details?.hasPrevEpisode;
+            if (nextBtn) nextBtn.disabled = !details?.hasNextEpisode;
+            if (episodeNum && details?.title) {
+                const match = details.title.match(/Episode\s*(\d+)/i);
+                if (match) episodeNum.textContent = `Episode ${match[1]}`;
+            }
+        }
+
+        document.addEventListener('episode-select', (e) => {
+            const epId = e.detail?.episodeId;
+            if (epId) loadEpisode(epId);
+        });
+
+        prevBtn?.addEventListener('click', () => {
+            const prevId = document.querySelector('.episode-btn.border-purple-400')?.closest('.episode-item')?.previousElementSibling?.querySelector('.episode-btn')?.getAttribute('data-episode-id');
+            if (prevId) loadEpisode(prevId);
+        });
+
+        nextBtn?.addEventListener('click', () => {
+            const nextId = document.querySelector('.episode-btn.border-purple-400')?.closest('.episode-item')?.nextElementSibling?.querySelector('.episode-btn')?.getAttribute('data-episode-id');
+            if (nextId) loadEpisode(nextId);
+        });
+
+        retryBtn?.addEventListener('click', () => loadEpisode(currentEpisodeId));
+
+        if (currentEpisodeId) {
+            loadEpisode(currentEpisodeId);
+        }
+    }
+
+    initVideoPlayer();
+    document.addEventListener('astro:after-swap', initVideoPlayer);
+</script>

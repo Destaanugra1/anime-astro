@@ -1,0 +1,41 @@
+---
+import type { AnimeCard as AnimeCardType } from '../../../types/common';
+import { thumb } from '../../../lib/image';
+
+interface Props {
+    anime: AnimeCardType;
+}
+
+const { anime } = Astro.props;
+---
+
+<a
+    href={`/watch?id=${anime.animeId}`}
+    class="group block w-72 flex-shrink-0 overflow-hidden rounded-lg"
+>
+    <div class="aspect-[3/4] overflow-hidden rounded-lg outline outline-1 outline-offset-[-1px] outline-stone-900">
+        <img
+            src={thumb(anime.poster)}
+            alt={anime.title}
+            class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+        />
+    </div>
+
+    <div class="px-0.5 pt-2.5 pb-1">
+        <h3 class="line-clamp-1 font-inter text-sm font-semibold text-gray-200">
+            {anime.title}
+        </h3>
+
+        <div class="flex items-center justify-between pt-1">
+            <span class="font-inter text-xs text-zinc-500">
+                {anime.episodes} Episodes
+            </span>
+            {anime.releaseDay && (
+                <span class="font-inter text-xs text-zinc-500">
+                    {anime.releaseDay}
+                </span>
+            )}
+        </div>
+    </div>
+</a>

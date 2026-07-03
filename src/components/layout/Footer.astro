@@ -1,0 +1,31 @@
+---
+const footerLinks = [
+    { label: 'Home', href: '/' },
+    { label: 'Browse', href: '/browse' },
+    { label: 'Schedule', href: '/schedule' },
+    { label: 'About', href: '/about' },
+];
+---
+
+<footer class="mt-auto border-t border-stone-900">
+    <div class="mx-auto flex h-24 max-w-[1440px] items-center justify-between px-6">
+        <a href="/" class="font-dm-sans text-lg font-bold text-purple-400 opacity-70">
+            AniList
+        </a>
+
+        <div class="flex items-center gap-6">
+            {footerLinks.map((link) => (
+                <a
+                    href={link.href}
+                    class="text-xs text-zinc-500 transition-colors hover:text-gray-200"
+                >
+                    {link.label}
+                </a>
+            ))}
+        </div>
+
+        <span class="text-xs text-zinc-500">
+            &copy; {new Date().getFullYear()} AniList. All rights reserved.
+        </span>
+    </div>
+</footer>
